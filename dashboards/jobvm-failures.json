@@ -1,0 +1,411 @@
+{
+  "displayName": "JobVM: failures and preemptions",
+  "labels": {
+    "jobvm": ""
+  },
+  "mosaicLayout": {
+    "columns": 48,
+    "tiles": [
+      {
+        "xPos": 0,
+        "yPos": 0,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Launches that failed, per hour",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (outcome) (rate(jobvm_launches_total{outcome!=\"ok\"}[5m])) * 3600",
+                  "unitOverride": "1/h"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.outcome}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 0,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "GCE insert errors per hour by class",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (class, zone) (rate(jobvm_gce_insert_errors_total[5m])) * 3600",
+                  "unitOverride": "1/h"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.class} ${metric.labels.zone}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 16,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Spot preemptions during a job, per hour",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (outcome) (rate(jobvm_preemptions_total[5m])) * 3600",
+                  "unitOverride": "1/h"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.outcome}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 16,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "New VMs for jobs that did not start, per hour",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (outcome) (rate(jobvm_relaunches_total[5m])) * 3600",
+                  "unitOverride": "1/h"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.outcome}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 32,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Janitor deletes per hour by reason",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (reason) (rate(jobvm_janitor_deletions_total[5m])) * 3600",
+                  "unitOverride": "1/h"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.reason}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 32,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Janitor VMs skipped (time budget) per hour by phase",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (phase) (rate(jobvm_janitor_skipped_total[5m])) * 3600",
+                  "unitOverride": "1/h"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.phase}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 48,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Job conclusions per hour",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (cicd_pipeline_task_run_result) (rate(jobvm_jobs_completed_total[5m])) * 3600",
+                  "unitOverride": "1/h"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.cicd_pipeline_task_run_result}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 48,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Task retries and drops per hour",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (task, outcome) (rate(jobvm_tasks_total{outcome!=\"ok\"}[5m])) * 3600",
+                  "unitOverride": "1/h"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.task} ${metric.labels.outcome}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 64,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "GitHub API errors per hour",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (endpoint, status_code) (rate(jobvm_github_request_duration_seconds_count{status_code!~\"2..\"}[5m])) * 3600",
+                  "unitOverride": "1/h"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.endpoint} ${metric.labels.status_code}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 64,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "GitHub calls per minute by credential",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (credential, status_class) (rate(jobvm_github_requests_total[5m])) * 60",
+                  "unitOverride": "1/min"
+                },
+                "plotType": "STACKED_AREA",
+                "legendTemplate": "${metric.labels.credential} ${metric.labels.status_class}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 80,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "GitHub rate limit remaining by credential",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "min by (credential, owner) (jobvm_github_credential_rate_limit_remaining{resource=\"core\"})",
+                  "unitOverride": "1"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.credential} ${metric.labels.owner}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 80,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "GitHub credentials not ok (1 = in this state)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "max by (credential, health) (jobvm_github_credential_health{health!=\"ok\"})",
+                  "unitOverride": "1"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.credential} ${metric.labels.health}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 96,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Webhooks rejected per hour",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (outcome) (rate(jobvm_webhooks_total{outcome=~\"bad_signature|denied|bad_request|error\"}[5m])) * 3600",
+                  "unitOverride": "1/h"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.outcome}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 96,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Redelivered webhooks per hour",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (result) (rate(jobvm_webhook_redeliveries_total[5m])) * 3600",
+                  "unitOverride": "1/h"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.result}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 112,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "GitHub budget guard: optional steps skipped per hour",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (reason) (rate(jobvm_events_total{event=\"github.budget\"}[5m])) * 3600",
+                  "unitOverride": "1/h"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.reason}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 112,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "VM boots with slow Google APIs per hour (vm.boot_degraded)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (reason) (rate(jobvm_events_total{event=\"vm.boot_degraded\"}[5m])) * 3600",
+                  "unitOverride": "1/h"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.reason}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

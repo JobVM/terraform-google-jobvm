@@ -1,0 +1,54 @@
+#!/bin/bash
+# The smoke test client. It has no external IP and uses the proxy pair.
+P=${proxy_url}
+MD=http://metadata.google.internal/computeMetadata/v1/instance/attributes
+say() { echo "SMOKE $*" > /dev/ttyS0; echo "SMOKE $*"; }
+code() { curl -s -o /dev/null -w '%%{http_connect}/%%{http_code}' --max-time 10 "$@"; }
+say "start uptime=$(cut -d' ' -f1 /proc/uptime) date=$(date -u +%FT%T.%3NZ)"
+for i in $(seq 1 600); do
+  c=$(curl -s -o /dev/null -w '%%{http_code}' --max-time 3 -x "$P" https://api.github.com/zen)
+  if [ "$c" = 200 ]; then say "FIRST_OK uptime=$(cut -d' ' -f1 /proc/uptime) date=$(date -u +%FT%T.%3NZ) tries=$i"; break; fi
+  sleep 0.2
+done
+chk() { say "CHECK $1 => $2"; }
+chk "proxied api.github.com (want 200/200)" "$(code -x "$P" https://api.github.com/zen)"
+chk "proxied ghcr.io/v2/ (want 200/401)" "$(code -x "$P" https://ghcr.io/v2/)"
+chk "proxied plain http (want 000/200)" "$(code -x "$P" http://example.com/)"
+chk "proxied egress IP" "$(curl -s --max-time 10 -x "$P" https://checkip.amazonaws.com)"
+chk "direct api.github.com (want 000/000)" "$(code https://api.github.com/zen)"
+chk "direct storage.googleapis.com via PGA (want 000/400)" "$(code https://storage.googleapis.com/)"
+chk "proxied metadata IP (want 000/503)" "$(code -x "$P" -H 'Metadata-Flavor: Google' http://169.254.169.254/computeMetadata/v1/)"
+chk "proxied metadata name (want 000/503)" "$(code -x "$P" -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/)"
+chk "proxied internal IP (want 000/503)" "$(code -x "$P" http://10.96.0.2/)"
+chk "proxied CONNECT github.com:22 (want 403/000)" "$(code -x "$P" https://github.com:22/)"
+chk "apt update through proxy (want 0)" "$(apt-get -o Acquire::http::Proxy=$P -o Acquire::https::Proxy=$P update -qq >/dev/null 2>&1; echo $?)"
+say "checks done"
+
+# Load: 20 parallel downloads of a GitHub release asset (107 MB) for 90 s.
+until [ "$(curl -sf -H 'Metadata-Flavor: Google' $MD/load)" = go ]; do sleep 2; done
+say "LOAD start $(date -u +%T)"
+url=https://github.com/envoyproxy/envoy/releases/download/v1.40.2/envoy-1.40.2-linux-x86_64
+end=$(( $(date +%s) + 90 ))
+for w in $(seq 1 20); do
+  (
+    n=0
+    while [ "$(date +%s)" -lt "$end" ]; do
+      b=$(curl -sL -o /dev/null -w '%%{size_download}' --max-time 60 -x "$P" "$url")
+      n=$(( n + b ))
+    done
+    echo "$n" > /tmp/load.$w
+  ) &
+done
+wait
+total=$(cat /tmp/load.* | awk '{s+=$1} END {printf "%d", s}')
+say "LOAD done $(date -u +%T) bytes=$total MiB_per_s=$(( total / 90 / 1048576 ))"
+
+# Failover: one proxied request every 0.5 s.
+until [ "$(curl -sf -H 'Metadata-Flavor: Google' $MD/failover)" = go ]; do sleep 2; done
+end=$(( $(date +%s) + ${failover_minutes} * 60 ))
+while [ "$(date +%s)" -lt "$end" ]; do
+  r=$(curl -s --max-time 3 -x "$P" -w ' %%{http_code}' https://checkip.amazonaws.com | tr -d '\n')
+  say "FO $(date -u +%T.%3N) $r"
+  sleep 0.5
+done
+say "done"

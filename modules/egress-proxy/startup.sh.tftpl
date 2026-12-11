@@ -1,0 +1,209 @@
+#!/bin/bash
+# JobVM egress proxy (Envoy). Terraform renders this file; it runs at each
+# boot. It installs the pinned Envoy binary, writes the Envoy config from
+# the metadata key jobvm-envoy-config, blocks internal addresses for the
+# envoy user, starts Envoy, and starts a self test that writes its result
+# to the guest attribute jobvm/egress (jobvm doctor reads it). With
+# telemetry on, it installs otelcol-google and writes its config from the
+# metadata key jobvm-otelcol-config.
+log() { echo "jobvm-proxy: $*"; }
+set -euo pipefail
+# A command that fails on purpose has "|| true" or "|| log ...". Any other
+# failure stops the script; the trap logs the command first.
+trap 'log "line $LINENO: command failed (exit $?): $BASH_COMMAND"' ERR
+MD=http://metadata.google.internal/computeMetadata/v1/instance/attributes
+md() { curl -sf --max-time 10 --retry 3 -H 'Metadata-Flavor: Google' "$MD/$1"; }
+log "boot: $(cut -d' ' -f1 /proc/uptime)s since kernel start"
+
+# --- Envoy binary (pinned version and checksum) -----------------------------
+BIN=/usr/local/bin/envoy-${envoy_version}
+if [ ! -x "$BIN" ]; then
+  for i in 1 2 3 4 5; do
+    curl -sSfL --retry 3 --connect-timeout 10 --max-time 300 -o "$BIN.tmp" \
+      https://github.com/envoyproxy/envoy/releases/download/v${envoy_version}/envoy-${envoy_version}-linux-x86_64 &&
+      echo "${envoy_sha256}  $BIN.tmp" | sha256sum -c --quiet && chmod 755 "$BIN.tmp" && mv "$BIN.tmp" "$BIN" && break
+    log "envoy download failed (try $i); retry"
+    rm -f "$BIN.tmp"
+    sleep 5
+  done
+fi
+[ -x "$BIN" ] || { log "no envoy binary"; exit 1; }
+ln -sf "$BIN" /usr/local/bin/envoy
+log "envoy ${envoy_version} ready at $(cut -d' ' -f1 /proc/uptime)s"
+
+id envoy >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin envoy
+install -d -m 0755 /etc/envoy
+if ! { md jobvm-envoy-config > /etc/envoy/envoy.yaml.tmp && mv /etc/envoy/envoy.yaml.tmp /etc/envoy/envoy.yaml; }; then
+  log "no jobvm-envoy-config metadata"
+  exit 1
+fi
+
+# --- Block internal addresses for Envoy -------------------------------------
+# A public name can resolve to an internal address. The kernel rejects the
+# connection for the envoy user, so a runner cannot reach the metadata
+# server of this VM (it has the proxy service account token) or other
+# internal hosts through the proxy. DNS to the metadata server stays open.
+if command -v iptables >/dev/null 2>&1 && ! iptables -C OUTPUT -m owner --uid-owner envoy -j JOBVM-ENVOY 2>/dev/null; then
+  # The chain can exist from an earlier run of this script.
+  iptables -N JOBVM-ENVOY 2>/dev/null || true
+  # Replies to runners (also the SYN-ACK of the listener) are not new
+  # connections: let them pass.
+  iptables -A JOBVM-ENVOY -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+  iptables -A JOBVM-ENVOY -o lo -j RETURN
+  iptables -A JOBVM-ENVOY -d 169.254.169.254 -p udp --dport 53 -j RETURN
+  iptables -A JOBVM-ENVOY -d 169.254.169.254 -p tcp --dport 53 -j RETURN
+  for net in 0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16; do
+    iptables -A JOBVM-ENVOY -d "$net" -j REJECT
+  done
+  iptables -A OUTPUT -m owner --uid-owner envoy -j JOBVM-ENVOY
+fi
+iptables -C OUTPUT -m owner --uid-owner envoy -j JOBVM-ENVOY 2>/dev/null || { log "cannot block internal addresses; envoy does not start"; exit 1; }
+
+# Many concurrent upstream connections.
+sysctl -q -w net.ipv4.ip_local_port_range="1024 65000" net.core.somaxconn=4096 || log "sysctl: some keys failed"
+
+cat > /etc/systemd/system/envoy.service <<'UNIT'
+[Unit]
+Description=JobVM egress proxy (Envoy)
+After=network-online.target
+Wants=network-online.target
+[Service]
+User=envoy
+ExecStart=/usr/local/bin/envoy -c /etc/envoy/envoy.yaml --log-level warn --drain-time-s 5
+Restart=always
+RestartSec=1
+LimitNOFILE=1048576
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable envoy >/dev/null 2>&1 || log "systemctl enable envoy failed"
+systemctl restart envoy || log "systemctl restart envoy failed"
+ok=0
+for _ in $(seq 1 50); do curl -sf --max-time 2 -o /dev/null http://127.0.0.1:${health_port}/healthz && { ok=1; break; }; sleep 0.2; done
+if [ "$ok" = 1 ]; then
+  log "envoy healthy at $(cut -d' ' -f1 /proc/uptime)s"
+else
+  log "envoy not healthy after 50 checks at $(cut -d' ' -f1 /proc/uptime)s; the health check of the load balancer decides"
+fi
+
+# --- Self test ----------------------------------------------------------------
+# One request through the local Envoy every 2 minutes. The result goes to
+# the guest attribute jobvm/egress, for example "ok 200 2026-11-21T12:00:00Z".
+cat > /usr/local/bin/jobvm-proxy-selftest <<'SH'
+#!/bin/bash
+code=$(curl -s -o /dev/null -w '%%{http_code}' --max-time 15 -x http://127.0.0.1:${listen_port} https://github.com/robots.txt)
+st=fail; [ "$code" = 200 ] && st=ok
+curl -sf --max-time 10 -X PUT --data "$st $code $(date -u +%Y-%m-%dT%H:%M:%SZ)" -H 'Metadata-Flavor: Google' \
+  http://metadata.google.internal/computeMetadata/v1/instance/guest-attributes/jobvm/egress >/dev/null
+SH
+chmod 755 /usr/local/bin/jobvm-proxy-selftest
+cat > /etc/systemd/system/jobvm-proxy-selftest.service <<'UNIT'
+[Unit]
+Description=JobVM proxy self test
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/jobvm-proxy-selftest
+UNIT
+cat > /etc/systemd/system/jobvm-proxy-selftest.timer <<'UNIT'
+[Unit]
+Description=JobVM proxy self test
+[Timer]
+OnActiveSec=1s
+OnUnitActiveSec=2min
+[Install]
+WantedBy=timers.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now jobvm-proxy-selftest.timer || log "self test timer failed"
+
+%{ if otelcol ~}
+# --- Telemetry: otelcol-google (pinned) ---------------------------------------
+# Envoy sends OTLP to 127.0.0.1:4317. The collector sends it on. It starts
+# after Envoy, so it does not delay the proxy.
+if ! command -v otelcol-google >/dev/null 2>&1; then
+  install -m 0755 -d /etc/apt/keyrings
+  curl -fsSL --retry 3 --connect-timeout 10 --max-time 60 https://packages.cloud.google.com/apt/doc/apt-key.gpg \
+    -o /etc/apt/keyrings/otelcol-google.asc || log "otelcol-google key download failed"
+  echo "deb [signed-by=/etc/apt/keyrings/otelcol-google.asc] https://us-apt.pkg.dev/projects/cloud-ops-agents-artifacts google-cloud-opentelemetry-collector-apt main" \
+    > /etc/apt/sources.list.d/otelcol-google.list
+  for _ in 1 2 3; do
+    apt-get -o DPkg::Lock::Timeout=600 -o Dir::Etc::sourcelist=sources.list.d/otelcol-google.list \
+      -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0 update -qq &&
+      DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 install -y -qq --no-install-recommends "otelcol-google=${otelcol_version}" && break
+    sleep 10
+  done
+fi
+if command -v otelcol-google >/dev/null 2>&1; then
+  if ! { md jobvm-otelcol-config > /etc/otelcol-google/config.yaml.tmp && mv /etc/otelcol-google/config.yaml.tmp /etc/otelcol-google/config.yaml; }; then
+    log "no jobvm-otelcol-config metadata; the old config stays"
+  fi
+  systemctl restart otelcol-google || log "systemctl restart otelcol-google failed"
+  log "otelcol-google ${otelcol_version} started at $(cut -d' ' -f1 /proc/uptime)s"
+else
+  log "otelcol-google install failed; no telemetry"
+fi
+%{ endif ~}
+%{ if ebpf ~}
+
+# --- eBPF gateway metrics (https://jobvm.dev/docs/ebpf, "Gateways") ---
+# jobvm-ebpf -mode=gateway -gateway-kind=proxy counts the closed TCP
+# connections of the proxy: from runners (port ${listen_port}) and to
+# destinations (named from the DNS answers that Envoy gets). It sends OTLP
+# metrics to the collector above. It starts after Envoy, so it never delays
+# the proxy. A failure here leaves the proxy as it is.
+# Download gs://BUCKET/OBJECT with the token of the VM service account.
+gcs_get() {
+  local tok path obj
+  tok=$(curl -sf --max-time 10 --retry 3 -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token |
+    python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])') || return 1
+  path=$${1#gs://}
+  obj=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$${path#*/}")
+  curl -sfL --retry 3 --connect-timeout 10 --max-time 300 -H "Authorization: Bearer $tok" -o "$2" \
+    "https://storage.googleapis.com/storage/v1/b/$${path%%/*}/o/$obj?alt=media"
+}
+EBPF=/usr/local/bin/jobvm-ebpf
+# A release controller copies the binary from the release into the bucket
+# after its start (bundle mirror). That copy can end after this VM starts,
+# so try for up to 30 minutes. This is the last step of the script.
+if [ ! -x "$EBPF" ]; then
+  got=0
+  for _ in $(seq 1 30); do
+    gcs_get "${ebpf_url}" "$EBPF.tmp" && { got=1; break; }
+    sleep 60
+  done
+  if [ "$got" = 1 ] &&
+    { [ -z "${ebpf_sha256}" ] || echo "${ebpf_sha256}  $EBPF.tmp" | sha256sum -c --quiet; }; then
+    chmod 755 "$EBPF.tmp" && mv "$EBPF.tmp" "$EBPF"
+  else
+    rm -f "$EBPF.tmp"
+    log "jobvm-ebpf download from ${ebpf_url} failed; no gateway metrics"
+  fi
+fi
+if [ -x "$EBPF" ]; then
+  cat > /etc/systemd/system/jobvm-gateway-ebpf.service <<'UNIT'
+[Unit]
+Description=JobVM gateway eBPF metrics (https://jobvm.dev/docs/ebpf, Gateways)
+After=network-online.target envoy.service otelcol-google.service
+Wants=network-online.target
+[Service]
+ExecStart=/usr/local/bin/jobvm-ebpf -mode=gateway ${ebpf_flags}
+Restart=always
+RestartSec=10
+Nice=10
+CPUQuota=25%
+MemoryMax=256M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+CapabilityBoundingSet=CAP_BPF CAP_PERFMON CAP_NET_ADMIN CAP_NET_RAW CAP_SYS_RESOURCE
+[Install]
+WantedBy=multi-user.target
+UNIT
+  systemctl daemon-reload
+  systemctl enable jobvm-gateway-ebpf.service >/dev/null 2>&1 || log "systemctl enable jobvm-gateway-ebpf failed"
+  systemctl restart jobvm-gateway-ebpf.service || log "systemctl restart jobvm-gateway-ebpf failed"
+  log "gateway eBPF metrics started at $(cut -d' ' -f1 /proc/uptime)s"
+fi
+%{ endif ~}
