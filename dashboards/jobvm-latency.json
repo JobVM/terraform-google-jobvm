@@ -1,0 +1,238 @@
+{
+  "displayName": "JobVM: job start latency",
+  "labels": {
+    "jobvm": ""
+  },
+  "mosaicLayout": {
+    "columns": 48,
+    "tiles": [
+      {
+        "xPos": 0,
+        "yPos": 0,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Job queue time on GitHub (created to started)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "histogram_quantile(0.5, sum by (le) (rate(jobvm_job_queue_duration_seconds_bucket[5m])))",
+                  "unitOverride": "s"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "p50",
+                "targetAxis": "Y1"
+              },
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "histogram_quantile(0.9, sum by (le) (rate(jobvm_job_queue_duration_seconds_bucket[5m])))",
+                  "unitOverride": "s"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "p90",
+                "targetAxis": "Y1"
+              },
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "histogram_quantile(0.99, sum by (le) (rate(jobvm_job_queue_duration_seconds_bucket[5m])))",
+                  "unitOverride": "s"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "p99",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 0,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Job queue time p90 by machine type",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "histogram_quantile(0.9, sum by (le, machine_type) (rate(jobvm_job_queue_duration_seconds_bucket[5m])))",
+                  "unitOverride": "s"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.machine_type}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 16,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Queue to VM insert done",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "histogram_quantile(0.5, sum by (le) (rate(jobvm_launch_duration_seconds_bucket[5m])))",
+                  "unitOverride": "s"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "p50",
+                "targetAxis": "Y1"
+              },
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "histogram_quantile(0.95, sum by (le) (rate(jobvm_launch_duration_seconds_bucket[5m])))",
+                  "unitOverride": "s"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "p95",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 16,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "GCE insert call p95 by result",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "histogram_quantile(0.95, sum by (le, result) (rate(jobvm_gce_insert_duration_seconds_bucket[5m])))",
+                  "unitOverride": "s"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.result}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 32,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "VM timeline: mean seconds per phase",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "avg by (phase) (last_over_time(jobvm_vm_phase_seconds{phase!~\"job|total\"}[15m]))",
+                  "unitOverride": "s"
+                },
+                "plotType": "STACKED_AREA",
+                "legendTemplate": "${metric.labels.phase}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 32,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "VM timeline: max seconds per phase",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "max by (phase) (last_over_time(jobvm_vm_phase_seconds{phase!~\"job|total\"}[15m]))",
+                  "unitOverride": "s"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.phase}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 48,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Launch fallbacks per hour",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (step) (rate(jobvm_launch_fallbacks_total[5m])) * 3600",
+                  "unitOverride": "1/h"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.step}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 48,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Task duration p95",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "histogram_quantile(0.95, sum by (le, task) (rate(jobvm_task_duration_seconds_bucket[5m])))",
+                  "unitOverride": "s"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.task}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      }
+    ]
+  }
+}
