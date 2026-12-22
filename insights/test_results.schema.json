@@ -1,0 +1,14 @@
+[
+  {"name": "day", "type": "DATE", "mode": "REQUIRED", "description": "The UTC day of the job start (the folder date of the profiles bucket). The partition."},
+  {"name": "profile_url", "type": "STRING", "mode": "REQUIRED", "description": "The gs:// folder of the job files: the join key with job_facts.profile_url."},
+  {"name": "vm", "type": "STRING", "mode": "NULLABLE", "description": "The VM name of the job."},
+  {"name": "suite", "type": "STRING", "mode": "NULLABLE", "description": "The test suite or class (the JUnit classname, else the testsuite name)."},
+  {"name": "name", "type": "STRING", "mode": "REQUIRED", "description": "The test name."},
+  {"name": "file", "type": "STRING", "mode": "NULLABLE", "description": "The JUnit XML file, relative to the workspace."},
+  {"name": "time_ms", "type": "INTEGER", "mode": "NULLABLE", "description": "The test time."},
+  {"name": "result", "type": "STRING", "mode": "NULLABLE", "description": "passed, failed, error or skipped."},
+  {"name": "retries", "type": "INTEGER", "mode": "NULLABLE", "description": "The failed tries before the result (Surefire flakyFailure, flakyError, rerunFailure, rerunError)."},
+  {"name": "source", "type": "STRING", "mode": "NULLABLE", "description": "The list of tests.json: failed, slowest (the 50 slowest tests of the job) or both."},
+  {"name": "truncated", "type": "BOOLEAN", "mode": "NULLABLE", "description": "The plugin stopped the JUnit scan at a limit."},
+  {"name": "loaded_at", "type": "TIMESTAMP", "mode": "NULLABLE", "description": "The time of the load."}
+]
