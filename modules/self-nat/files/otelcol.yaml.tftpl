@@ -1,0 +1,53 @@
+# otelcol-google on the JobVM NAT VMs (only with the eBPF gateway metrics,
+# https://jobvm.dev/docs/ebpf "Gateways"). Terraform renders this file
+# (modules/self-nat/main.tf). jobvm-ebpf -mode=gateway sends OTLP metrics
+# to 127.0.0.1:4317. "gcp" sends them to telemetry.googleapis.com with the
+# NAT VM service account (Cloud Monitoring keeps the names); "otlp" sends
+# them with OTLP/HTTP to otlp_endpoint without credentials.
+%{ if telemetry == "gcp" ~}
+extensions:
+  google_client_auth: {}
+%{ endif ~}
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 127.0.0.1:4317
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 100
+    spike_limit_mib: 25
+  batch:
+    timeout: 10s
+  resource_detection:
+    detectors: [gcp]
+  resource/jobvm:
+    attributes:
+      - {key: gcp.project_id, value: "${project_id}", action: upsert}
+      - {key: service.namespace, value: jobvm, action: insert}
+exporters:
+%{ if telemetry == "gcp" ~}
+  otlp_grpc/gcp:
+    endpoint: telemetry.googleapis.com:443
+    balancer_name: pick_first
+    auth:
+      authenticator: google_client_auth
+%{ else ~}
+  otlp_http/remote:
+    endpoint: ${otlp_endpoint}
+%{ endif ~}
+service:
+%{ if telemetry == "gcp" ~}
+  extensions: [google_client_auth]
+%{ endif ~}
+  telemetry:
+    logs:
+      level: warn
+    metrics:
+      level: none
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, resource_detection, resource/jobvm, batch]
+      exporters: [${telemetry == "gcp" ? "otlp_grpc/gcp" : "otlp_http/remote"}]
