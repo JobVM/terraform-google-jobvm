@@ -1,0 +1,345 @@
+{
+  "displayName": "JobVM: egress gateways (eBPF)",
+  "labels": {
+    "jobvm": ""
+  },
+  "mosaicLayout": {
+    "columns": 48,
+    "tiles": [
+      {
+        "xPos": 0,
+        "yPos": 0,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Gateway traffic by destination (top 10)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "topk(10, sum by (server_address, server_port) (rate(jobvm_gateway_destination_bytes_total[5m])))",
+                  "unitOverride": "By/s"
+                },
+                "plotType": "STACKED_AREA",
+                "legendTemplate": "${metric.labels.server_address}:${metric.labels.server_port}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 0,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Gateway traffic by runner VM (internal IP, top 10)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "topk(10, sum by (source_address) (rate(jobvm_gateway_source_bytes_total[5m])))",
+                  "unitOverride": "By/s"
+                },
+                "plotType": "STACKED_AREA",
+                "legendTemplate": "${metric.labels.source_address}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 16,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Gateway traffic by gateway VM and direction",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (instance, network_io_direction) (rate(jobvm_gateway_destination_bytes_total[5m]))",
+                  "unitOverride": "By/s"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.instance} ${metric.labels.network_io_direction}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 16,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "New TCP connections per minute by gateway VM",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (instance, state) (rate(jobvm_gateway_destination_connections_total[5m])) * 60",
+                  "unitOverride": "1/min"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.instance} ${metric.labels.state}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 32,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Connections without a SYN-ACK per minute (attempted - established, top 10)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "topk(10, (sum by (server_address, server_port) (rate(jobvm_gateway_destination_connections_total{state=\"attempted\"}[5m])) - sum by (server_address, server_port) (rate(jobvm_gateway_destination_connections_total{state=\"established\"}[5m]))) * 60)",
+                  "unitOverride": "1/min"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.server_address}:${metric.labels.server_port}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 32,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "SYN retransmits per minute by destination (lost replies, top 10)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "topk(10, sum by (server_address, server_port) (rate(jobvm_gateway_destination_syn_retransmits_total[5m])) * 60)",
+                  "unitOverride": "1/min"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.server_address}:${metric.labels.server_port}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 48,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "TCP data retransmits per minute by gateway VM and direction",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (instance, network_io_direction) (rate(jobvm_gateway_destination_retransmits_total[5m])) * 60",
+                  "unitOverride": "1/min"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.instance} ${metric.labels.network_io_direction}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 48,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Conntrack table fill by gateway VM",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "max by (instance) (jobvm_gateway_conntrack_entries) / max by (instance) (jobvm_gateway_conntrack_limit)",
+                  "unitOverride": "1"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.instance}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 64,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Conntrack and NAT failures per hour (insert_failed, drop, early_drop)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (instance, event) (rate(jobvm_gateway_conntrack_events_total{event=~\"insert_failed|drop|early_drop\"}[5m])) * 3600",
+                  "unitOverride": "1/h"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.instance} ${metric.labels.event}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 64,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Dropped runner packets per minute by kernel reason",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (instance, reason) (rate(jobvm_gateway_drops_total[5m])) * 60",
+                  "unitOverride": "1/min"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.instance} ${metric.labels.reason}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 80,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "nftables rule hits per minute (runner flow limit, dropped)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (instance, rule) (rate(jobvm_gateway_nft_packets_total[5m])) * 60",
+                  "unitOverride": "1/min"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.instance} ${metric.labels.rule}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 80,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Proxy requests denied per hour by destination (squid log, top 10)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "topk(10, sum by (server_address, server_port) (rate(jobvm_gateway_proxy_denied_total[5m])) * 3600)",
+                  "unitOverride": "1/h"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.server_address}:${metric.labels.server_port}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 96,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Gateway plugin CPU (1 = one core) and lost data",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (instance) (rate(jobvm_gateway_ebpf_cpu_ms_total[5m])) / 1000",
+                  "unitOverride": "1"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.instance} cpu",
+                "targetAxis": "Y1"
+              },
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (instance, kind) (rate(jobvm_gateway_ebpf_lost_total[5m]))",
+                  "unitOverride": "1"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.instance} lost ${metric.labels.kind}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

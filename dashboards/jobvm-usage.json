@@ -1,0 +1,404 @@
+{
+  "displayName": "JobVM: cost and usage",
+  "labels": {
+    "jobvm": ""
+  },
+  "mosaicLayout": {
+    "columns": 48,
+    "tiles": [
+      {
+        "xPos": 0,
+        "yPos": 0,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "VM hours per hour by repo",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (vcs_owner_name, vcs_repository_name) (rate(jobvm_vm_seconds_total[1h]))",
+                  "unitOverride": "h"
+                },
+                "plotType": "STACKED_AREA",
+                "legendTemplate": "${metric.labels.vcs_owner_name}/${metric.labels.vcs_repository_name}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 0,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "VM hours per hour by machine type and spot",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (machine_type, spot) (rate(jobvm_vm_seconds_total[1h]))",
+                  "unitOverride": "h"
+                },
+                "plotType": "STACKED_AREA",
+                "legendTemplate": "${metric.labels.machine_type} spot=${metric.labels.spot}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 16,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "VM hours in the last 24 h by repo and workflow",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sort_desc(sum by (vcs_owner_name, vcs_repository_name, cicd_pipeline_name) (increase(jobvm_vm_seconds_total[24h])) / 3600)",
+                  "unitOverride": "h"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.vcs_owner_name}/${metric.labels.vcs_repository_name} ${metric.labels.cicd_pipeline_name}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 16,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Estimated cost in the last 24 h by repo (list price)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sort_desc(sum by (vcs_owner_name, vcs_repository_name) (increase(jobvm_job_cost_estimate_usd_sum[24h])))",
+                  "unitOverride": "1"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.vcs_owner_name}/${metric.labels.vcs_repository_name}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 32,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "JobVM estimate and GitHub-hosted price, last 24 h",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum(increase(jobvm_job_cost_estimate_usd_sum[24h]))",
+                  "unitOverride": "1"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "JobVM estimate",
+                "targetAxis": "Y1"
+              },
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum(increase(jobvm_job_cost_github_usd_sum[24h]))",
+                  "unitOverride": "1"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "GitHub-hosted, same minutes",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 32,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Estimated cost per hour by family and spot",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (family, spot) (rate(jobvm_job_cost_estimate_usd_sum[1h])) * 3600",
+                  "unitOverride": "1"
+                },
+                "plotType": "STACKED_AREA",
+                "legendTemplate": "${metric.labels.family} spot=${metric.labels.spot}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 48,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Spot flip rule: families on on-demand",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "max by (region, family) (jobvm_spot_flip_active)",
+                  "unitOverride": "1"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.region} ${metric.labels.family}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 48,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Completed jobs per hour by repo",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (vcs_owner_name, vcs_repository_name) (rate(jobvm_jobs_completed_total[5m])) * 3600",
+                  "unitOverride": "1/h"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.vcs_owner_name}/${metric.labels.vcs_repository_name}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 64,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Job run time p50 by repo",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "histogram_quantile(0.5, sum by (le, vcs_owner_name, vcs_repository_name) (rate(jobvm_job_duration_seconds_bucket[5m])))",
+                  "unitOverride": "s"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.vcs_owner_name}/${metric.labels.vcs_repository_name}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 64,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Cache hit ratio",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum(rate(jobvm_cache_lookups_total{result=~\"hit|partial_hit\"}[5m])) / sum(rate(jobvm_cache_lookups_total[5m]))",
+                  "unitOverride": "1"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "hit ratio",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 80,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Cache lookups by result",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (result) (rate(jobvm_cache_lookups_total[5m])) * 60",
+                  "unitOverride": "1/min"
+                },
+                "plotType": "STACKED_AREA",
+                "legendTemplate": "${metric.labels.result}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 80,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Cache bytes per second",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum(rate(jobvm_cache_download_bytes_total[5m]))",
+                  "unitOverride": "By/s"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "download",
+                "targetAxis": "Y1"
+              },
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum(rate(jobvm_cache_upload_bytes_total[5m]))",
+                  "unitOverride": "By/s"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "upload",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 96,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Keyless cache uploads: block lists by result",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (result) (rate(jobvm_cache_block_lists_total[5m])) * 60",
+                  "unitOverride": "1/min"
+                },
+                "plotType": "STACKED_AREA",
+                "legendTemplate": "${metric.labels.result}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 96,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Running JobVM VMs by repo (Compute Engine metric)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (\"metadata_user_jobvm-repo\") (compute_googleapis_com:instance_uptime{monitored_resource=\"gce_instance\", metadata_user_jobvm=\"runner\"}) / 60",
+                  "unitOverride": "1"
+                },
+                "plotType": "STACKED_AREA",
+                "legendTemplate": "${metric.labels.metadata_user_jobvm-repo}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 112,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Running JobVM VMs by machine type (Compute Engine metric)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (metadata_system_machine_type) (compute_googleapis_com:instance_uptime{monitored_resource=\"gce_instance\", metadata_user_jobvm=\"runner\"}) / 60",
+                  "unitOverride": "1"
+                },
+                "plotType": "STACKED_AREA",
+                "legendTemplate": "${metric.labels.metadata_system_machine_type}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      }
+    ]
+  }
+}
