@@ -1,0 +1,118 @@
+{
+  "title": "JobVM: per-VM resource use",
+  "description": "JobVM. Metric catalog: https://jobvm.dev/docs/observability.",
+  "layout_type": "ordered",
+  "widgets": [
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "CPU busy by VM",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "1 - avg:jobvm_vm_cpu_utilization_ratio{$repo,state:idle} by {host}",
+            "display_type": "line"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "CPU busy by machine type (mean of VMs)",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "1 - avg:jobvm_vm_cpu_utilization_ratio{$repo,state:idle} by {machine_type}",
+            "display_type": "line"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Memory used by VM",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "avg:jobvm_vm_memory_utilization_ratio{$repo,state:used} by {host}",
+            "display_type": "line"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Root disk used by VM",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "max:jobvm_vm_filesystem_utilization_ratio{$repo,mountpoint:/} by {host}",
+            "display_type": "line"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Disk read and write by VM",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_vm_disk_io_bytes_total{$repo} by {host,direction}.as_rate()",
+            "display_type": "line"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Network receive and transmit by VM",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_vm_network_io_bytes_total{$repo} by {host,direction}.as_rate()",
+            "display_type": "line"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Load average (1 min) by VM",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "max:jobvm_vm_load1{$repo} by {host}",
+            "display_type": "line"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "VM timeline by VM (last values)",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "max:jobvm_vm_phase_seconds{$repo} by {host,phase}",
+            "display_type": "bars"
+          }
+        ]
+      }
+    }
+  ],
+  "template_variables": [
+    {
+      "name": "repo",
+      "prefix": "vcs.repository.name",
+      "default": "*"
+    }
+  ]
+}
