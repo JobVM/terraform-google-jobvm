@@ -1,0 +1,661 @@
+{
+  "title": "JobVM: cache effectiveness",
+  "uid": "jobvm-cache",
+  "tags": [
+    "jobvm"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "editable": true,
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Prometheus",
+        "type": "datasource",
+        "query": "prometheus"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Cache hit ratio by type",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (type) (rate(jobvm_cache_type_lookups_total{result=~\"hit|partial_hit\"}[$__rate_interval])) / sum by (type) (rate(jobvm_cache_type_lookups_total{result=~\"hit|partial_hit|miss\"}[$__rate_interval]))",
+          "legendFormat": "{{type}}"
+        }
+      ],
+      "description": "Cache server counters: one series for each job VM. Cloud Monitoring counts the first sample of a series (from its start time). Prometheus or Mimir without start time ingestion do not count the first sample of each VM series: computed, about 60 % of the lookups, 35 % of the restored bytes and all saves are missing."
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Cache hit ratio by repo and type, last 24 h",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 30,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sort(sum by (vcs_owner_name, vcs_repository_name, type) (max_over_time(jobvm_cache_type_lookups_total{result=~\"hit|partial_hit\"}[24h])) / sum by (vcs_owner_name, vcs_repository_name, type) (max_over_time(jobvm_cache_type_lookups_total{result=~\"hit|partial_hit|miss\"}[24h])))",
+          "legendFormat": "{{vcs_owner_name}}/{{vcs_repository_name}} {{type}}"
+        }
+      ],
+      "description": "Lookups of the last 24 h, hits / (hits + misses). The total of the last 24 h: the sum of the largest value of each VM series (max_over_time), so the first sample of a VM series also counts."
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Cache lookups per minute by type and result",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 30,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (type, result) (rate(jobvm_cache_type_lookups_total[$__rate_interval])) * 60",
+          "legendFormat": "{{type}} {{result}}"
+        }
+      ],
+      "description": "Cache server counters: one series for each job VM. Cloud Monitoring counts the first sample of a series (from its start time). Prometheus or Mimir without start time ingestion do not count the first sample of each VM series: computed, about 60 % of the lookups, 35 % of the restored bytes and all saves are missing."
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Bytes restored per second by type",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 30,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (type) (rate(jobvm_cache_bytes_total{direction=\"restored\"}[$__rate_interval]))",
+          "legendFormat": "{{type}}"
+        }
+      ],
+      "description": "Cache server counters: one series for each job VM. Cloud Monitoring counts the first sample of a series (from its start time). Prometheus or Mimir without start time ingestion do not count the first sample of each VM series: computed, about 60 % of the lookups, 35 % of the restored bytes and all saves are missing."
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Bytes saved per second by type",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 30,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (type) (rate(jobvm_cache_bytes_total{direction=\"saved\"}[$__rate_interval]))",
+          "legendFormat": "{{type}}"
+        }
+      ],
+      "description": "Cache server counters: one series for each job VM. Cloud Monitoring counts the first sample of a series (from its start time). Prometheus or Mimir without start time ingestion do not count the first sample of each VM series: computed, about 60 % of the lookups, 35 % of the restored bytes and all saves are missing."
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Bytes restored and saved in the last 24 h by repo",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 30,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sort_desc(sum by (vcs_owner_name, vcs_repository_name, direction) (max_over_time(jobvm_cache_bytes_total[24h])))",
+          "legendFormat": "{{vcs_owner_name}}/{{vcs_repository_name}} {{direction}}"
+        }
+      ],
+      "description": "Cache bytes of the last 24 h. The total of the last 24 h: the sum of the largest value of each VM series (max_over_time), so the first sample of a VM series also counts."
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Mean restore time by size bucket",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (size) (rate(jobvm_cache_restore_milliseconds_total[$__rate_interval])) / sum by (size) (rate(jobvm_cache_restores_total[$__rate_interval])) / 1000",
+          "legendFormat": "{{size}}"
+        }
+      ],
+      "description": "Cache server counters: one series for each job VM. Cloud Monitoring counts the first sample of a series (from its start time). Prometheus or Mimir without start time ingestion do not count the first sample of each VM series: computed, about 60 % of the lookups, 35 % of the restored bytes and all saves are missing."
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Mean restore time by type and size bucket, last 24 h",
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 30,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (type, size) (max_over_time(jobvm_cache_restore_milliseconds_total[24h])) / sum by (type, size) (max_over_time(jobvm_cache_restores_total[24h])) / 1000",
+          "legendFormat": "{{type}} {{size}}"
+        }
+      ],
+      "description": "Restore milliseconds / restores of the last 24 h. The total of the last 24 h: the sum of the largest value of each VM series (max_over_time), so the first sample of a VM series also counts."
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Restores per hour by type and size bucket",
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 30,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (type, size) (rate(jobvm_cache_restores_total[$__rate_interval])) * 3600",
+          "legendFormat": "{{type}} {{size}}"
+        }
+      ],
+      "description": "Cache server counters: one series for each job VM. Cloud Monitoring counts the first sample of a series (from its start time). Prometheus or Mimir without start time ingestion do not count the first sample of each VM series: computed, about 60 % of the lookups, 35 % of the restored bytes and all saves are missing."
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Sticky disk restore hit ratio (image or snapshot / all restores)",
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(rate(jobvm_sticky_disk_events_total{op=\"restore\", outcome=~\"image|snapshot\"}[$__rate_interval])) / sum(rate(jobvm_sticky_disk_events_total{op=\"restore\"}[$__rate_interval]))",
+          "legendFormat": "hit ratio"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Sticky disk restores and saves per hour",
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 30,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (op, outcome) (rate(jobvm_sticky_disk_events_total[$__rate_interval])) * 3600",
+          "legendFormat": "{{op}} {{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Cache download stall restarts per hour by read",
+      "gridPos": {
+        "x": 12,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 30,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (read) (rate(jobvm_cache_download_stall_restarts_total[$__rate_interval])) * 3600",
+          "legendFormat": "{{read}}"
+        }
+      ],
+      "description": "Cache server counters: one series for each job VM. Cloud Monitoring counts the first sample of a series (from its start time). Prometheus or Mimir without start time ingestion do not count the first sample of each VM series: computed, about 60 % of the lookups, 35 % of the restored bytes and all saves are missing. The msg=download line of the cache server has the same count (stall_restarts=N)."
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Keyless cache requests per minute (controller)",
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 30,
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (op, outcome) (rate(jobvm_cache_sign_requests_total[$__rate_interval])) * 60",
+          "legendFormat": "{{op}} {{outcome}}"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,183 @@
+{
+  "title": "JobVM: cache effectiveness",
+  "description": "JobVM. Metric catalog: https://jobvm.dev/docs/observability.",
+  "layout_type": "ordered",
+  "widgets": [
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Cache hit ratio by type",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_cache_type_lookups_total{$repo,result:hit OR result:partial_hit} by {type}.as_count() / sum:jobvm_cache_type_lookups_total{$repo,result:hit OR result:partial_hit OR result:miss} by {type}.as_count()",
+            "display_type": "line"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Cache hit ratio by repo and type, last 24 h",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_cache_type_lookups_total{$repo,result:hit OR result:partial_hit} by {vcs.owner.name,vcs.repository.name,type}.as_count() / sum:jobvm_cache_type_lookups_total{$repo,result:hit OR result:partial_hit OR result:miss} by {vcs.owner.name,vcs.repository.name,type}.as_count()",
+            "display_type": "bars"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Cache lookups per minute by type and result",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_cache_type_lookups_total{$repo} by {type,result}.as_rate()",
+            "display_type": "area"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Bytes restored per second by type",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_cache_bytes_total{direction:restored} by {type}.as_rate()",
+            "display_type": "area"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Bytes saved per second by type",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_cache_bytes_total{direction:saved} by {type}.as_rate()",
+            "display_type": "area"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Bytes restored and saved in the last 24 h by repo",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_cache_bytes_total{$repo} by {vcs.owner.name,vcs.repository.name,direction}.as_count()",
+            "display_type": "bars"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Mean restore time by size bucket",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_cache_restore_milliseconds_total{$repo} by {size}.as_count() / sum:jobvm_cache_restores_total{$repo} by {size}.as_count() / 1000",
+            "display_type": "line"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Mean restore time by type and size bucket, last 24 h",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_cache_restore_milliseconds_total{$repo} by {type,size}.as_count() / sum:jobvm_cache_restores_total{$repo} by {type,size}.as_count() / 1000",
+            "display_type": "bars"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Restores per hour by type and size bucket",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_cache_restores_total{$repo} by {type,size}.as_count()",
+            "display_type": "bars"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Sticky disk restore hit ratio (image or snapshot / all restores)",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_sticky_disk_events_total{op:restore AND (outcome:image OR outcome:snapshot)}.as_count() / sum:jobvm_sticky_disk_events_total{op:restore}.as_count()",
+            "display_type": "line"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Sticky disk restores and saves per hour",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_sticky_disk_events_total{$repo} by {op,outcome}.as_count()",
+            "display_type": "bars"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Cache download stall restarts per hour by read",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_cache_download_stall_restarts_total{$repo} by {read}.as_count()",
+            "display_type": "bars"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Keyless cache requests per minute (controller)",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_cache_sign_requests_total{$repo} by {op,outcome}.as_rate()",
+            "display_type": "area"
+          }
+        ]
+      }
+    }
+  ],
+  "template_variables": [
+    {
+      "name": "repo",
+      "prefix": "vcs.repository.name",
+      "default": "*"
+    }
+  ]
+}

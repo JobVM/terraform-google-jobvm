@@ -1,0 +1,324 @@
+#!/bin/bash
+# JobVM NAT VM (egress = self_nat, https://jobvm.dev/docs/egress). Terraform renders this
+# file; it runs at each boot. It:
+#   1. sets the kernel for forwarding (ip_forward, no ICMP redirects,
+#      conntrack size),
+#   2. installs nftables and unattended-upgrades (Debian security updates),
+#   3. loads an nftables ruleset: forward only from the runner ranges to
+#      public addresses, limit the connections of one runner, and
+#      masquerade them on the egress NIC,
+#   4. starts jobvm-nat-health on port ${health_port}:
+#        /livez   forwarding is set up (autohealing)
+#        /healthz /livez, the uplink works, conntrack is not full (load balancer)
+#      and writes the guest attribute jobvm/nat each minute (jobvm doctor).
+log() { echo "jobvm-nat: $*"; }
+set -euo pipefail
+# A command that fails on purpose has "|| true" or "|| log ...". Any other
+# failure stops the script; the trap logs the command first.
+trap 'log "line $LINENO: command failed (exit $?): $BASH_COMMAND"' ERR
+log "boot: $(cut -d' ' -f1 /proc/uptime)s since kernel start"
+
+# --- Kernel -----------------------------------------------------------------
+cat > /etc/modprobe.d/jobvm-nat.conf <<'EOF'
+options nf_conntrack hashsize=${conntrack_hashsize}
+EOF
+modprobe nf_conntrack || log "modprobe nf_conntrack failed"
+echo ${conntrack_hashsize} > /sys/module/nf_conntrack/parameters/hashsize 2>/dev/null || true
+cat > /etc/sysctl.d/60-jobvm-nat.conf <<'EOF'
+net.ipv4.ip_forward = 1
+# One NIC: forwarded packets leave on the NIC where they came in. Do not
+# send ICMP redirects to the runners.
+net.ipv4.conf.all.send_redirects = 0
+net.ipv4.conf.default.send_redirects = 0
+net.ipv4.conf.all.accept_redirects = 0
+net.ipv4.conf.default.accept_redirects = 0
+net.netfilter.nf_conntrack_max = ${conntrack_max}
+# An idle TCP connection stays in the table for 1 day (kernel default: 5 days).
+net.netfilter.nf_conntrack_tcp_timeout_established = 86400
+EOF
+sysctl -q -p /etc/sysctl.d/60-jobvm-nat.conf || log "sysctl: some keys failed"
+[ "$(cat /proc/sys/net/ipv4/ip_forward)" = 1 ] || { log "ip_forward is not 1"; exit 1; }
+
+# --- Packages ---------------------------------------------------------------
+# Debian 12 has no nft by default. The NAT VM has its own external IP, so
+# apt works before the NAT is up.
+need=""
+command -v nft >/dev/null || need="$need nftables"
+dpkg -s unattended-upgrades >/dev/null 2>&1 || need="$need unattended-upgrades"
+command -v conntrack >/dev/null || need="$need conntrack"
+if [ -n "$need" ]; then
+  for i in 1 2 3 4 5; do
+    # shellcheck disable=SC2086 # $need is a list of package names
+    DEBIAN_FRONTEND=noninteractive apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q $need && break
+    log "apt failed (try $i); retry"
+    sleep 5
+  done
+fi
+command -v nft >/dev/null || { log "no nft"; exit 1; }
+log "packages ready at $(cut -d' ' -f1 /proc/uptime)s"
+
+# Security updates each day. No automatic reboot: a reboot stops this NAT
+# VM for about 30 s. A new kernel takes effect when the VM is recreated
+# (a template change, autohealing) or at a manual reboot.
+cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+EOF
+cat > /etc/apt/apt.conf.d/52jobvm-nat <<'EOF'
+Unattended-Upgrade::Automatic-Reboot "false";
+EOF
+systemctl enable --now unattended-upgrades.service >/dev/null 2>&1 || true
+
+# --- nftables ---------------------------------------------------------------
+DEV=$(ip -o route get 1.1.1.1 | sed -n 's/.* dev \([^ ]*\).*/\1/p') || DEV=""
+[ -n "$DEV" ] || { log "no egress NIC"; exit 1; }
+cat > /etc/nftables.conf <<EOF
+#!/usr/sbin/nft -f
+# JobVM NAT VM. Written by the startup script at each boot.
+flush ruleset
+define clients = { ${client_ranges} }
+define internal = { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4, 240.0.0.0/4 }
+table ip jobvm_nat {
+  # One runner may have at most ${client_conntrack_max} tracked connections, so
+  # that one job cannot fill the conntrack table of all runners (security
+  # review 2026-11-22b, G-02). The lines with the marker jobvm-flow-limit
+  # go when the kernel refuses them.
+  set runner_flows { type ipv4_addr; size 65535; flags dynamic; } # jobvm-flow-limit
+  chain forward {
+    type filter hook forward priority filter; policy drop;
+    ct state established,related accept
+    ct state invalid drop
+    ct state new add @runner_flows { ip saddr ct count over ${client_conntrack_max} } counter drop comment "runner flow limit" # jobvm-flow-limit
+    # Runners to public addresses only: a runner cannot use this VM to
+    # reach internal networks.
+    iifname "$DEV" oifname "$DEV" ip saddr \$clients ip daddr != \$internal accept
+    counter comment "dropped"
+  }
+  # The runners use this VM as a router only. A new TCP or UDP connection
+  # from a runner to the VM itself (SSH, the health port) is dropped, so a
+  # bug in sshd or in the health endpoint is not reachable from a job
+  # (security review 2026-11-22b, G-04). The load balancer health checks
+  # and IAP SSH come from Google ranges, not from the runner ranges.
+  chain input {
+    type filter hook input priority filter; policy accept;
+    iifname "$DEV" ip saddr \$clients ct state new meta l4proto { tcp, udp } counter drop comment "runner to NAT VM"
+  }
+  chain postrouting {
+    type nat hook postrouting priority srcnat; policy accept;
+    oifname "$DEV" ip saddr \$clients ip daddr != \$internal masquerade
+  }
+}
+EOF
+if ! nft -f /etc/nftables.conf; then
+  # The NAT must work also without the limit: remove it and try again.
+  log "nft ruleset with the flow limit failed; load it without the limit"
+  sed -i '/# jobvm-flow-limit$/d' /etc/nftables.conf
+  nft -f /etc/nftables.conf || { log "nft ruleset failed"; exit 1; }
+fi
+systemctl enable nftables.service >/dev/null 2>&1 || true
+log "nat ready on $DEV at $(cut -d' ' -f1 /proc/uptime)s"
+
+# --- Health endpoint and self test ------------------------------------------
+install -d -m 0755 /usr/local/lib/jobvm
+cat > /usr/local/lib/jobvm/nat-health.py <<'PY'
+import http.server, socket, subprocess, threading, time, urllib.request
+
+PORT = ${health_port}
+TARGETS = [("1.1.1.1", 443), ("8.8.8.8", 443), ("api.github.com", 443)]
+UPLINK_MAX_AGE = 30
+GA = "http://169.254.169.254/computeMetadata/v1/instance/guest-attributes/jobvm/nat"
+state = {"live": False, "live_reason": "starting", "uplink_ok_at": 0.0, "ct": (0, 1)}
+lock = threading.Lock()
+
+def read(path):
+    with open(path) as f:
+        return f.read().strip()
+
+def local_check():
+    if read("/proc/sys/net/ipv4/ip_forward") != "1":
+        return False, "ip_forward is 0"
+    out = subprocess.run(["nft", "list", "chain", "ip", "jobvm_nat", "postrouting"],
+                         capture_output=True, text=True, timeout=5).stdout
+    if "masquerade" not in out:
+        return False, "no masquerade rule"
+    return True, "ok"
+
+def uplink():
+    for host, port in TARGETS:
+        try:
+            socket.create_connection((host, port), timeout=3).close()
+            return True
+        except OSError:
+            pass
+    return False
+
+def loop():
+    n = 0
+    while True:
+        try:
+            live, why = local_check()
+        except Exception as e:
+            live, why = False, "check failed: %s" % type(e).__name__
+        try:
+            ct = (int(read("/proc/sys/net/netfilter/nf_conntrack_count")), int(read("/proc/sys/net/netfilter/nf_conntrack_max")))
+        except Exception:
+            ct = (0, 1)
+        up = uplink()
+        with lock:
+            state.update(live=live, live_reason=why, ct=ct)
+            if up:
+                state["uplink_ok_at"] = time.time()
+        if n % 12 == 0:
+            ok, reason = healthy()
+            stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            val = "%s %s conntrack=%d/%d %s" % ("ok" if ok else "fail", reason.replace(" ", "_"), ct[0], ct[1], stamp)
+            try:
+                req = urllib.request.Request(GA, data=val.encode(), method="PUT", headers={"Metadata-Flavor": "Google"})
+                urllib.request.urlopen(req, timeout=3)
+            except Exception:
+                pass
+        n += 1
+        time.sleep(5)
+
+def healthy():
+    with lock:
+        if not state["live"]:
+            return False, state["live_reason"]
+        if time.time() - state["uplink_ok_at"] > UPLINK_MAX_AGE:
+            return False, "uplink down"
+        c, m = state["ct"]
+        if c >= 0.95 * m:
+            return False, "conntrack full"
+        return True, "ok"
+
+class H(http.server.BaseHTTPRequestHandler):
+    # A runner can reach this port. A connection that sends no request
+    # must not keep a thread for ever (security review 2026-11-22b, G-03).
+    timeout = 10
+    def do_GET(self):
+        if self.path == "/livez":
+            with lock:
+                ok, why = state["live"], state["live_reason"]
+        elif self.path == "/healthz":
+            ok, why = healthy()
+        else:
+            self.send_error(404)
+            return
+        body = (why + "\n").encode()
+        self.send_response(200 if ok else 503)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+    def log_message(self, *a):
+        pass
+
+threading.Thread(target=loop, daemon=True).start()
+http.server.ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()
+PY
+cat > /etc/systemd/system/jobvm-nat-health.service <<'UNIT'
+[Unit]
+Description=JobVM NAT VM health endpoint and self test
+After=network-online.target nftables.service
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/lib/jobvm/nat-health.py
+Restart=always
+RestartSec=2
+DynamicUser=yes
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable jobvm-nat-health.service || log "systemctl enable jobvm-nat-health failed"
+systemctl restart jobvm-nat-health.service || log "systemctl restart jobvm-nat-health failed"
+log "health endpoint on :${health_port} at $(cut -d' ' -f1 /proc/uptime)s"
+%{ if ebpf ~}
+
+# --- eBPF gateway metrics (https://jobvm.dev/docs/ebpf, "Gateways") ---
+# jobvm-ebpf -mode=gateway counts the forwarded traffic per runner and per
+# destination (headers only, no payload) and sends OTLP metrics to
+# otelcol-google on 127.0.0.1:4317. This part runs after the NAT and the
+# health endpoint are ready, so it never delays the egress. A failure here
+# leaves the NAT as it is.
+MD=http://169.254.169.254/computeMetadata/v1/instance
+if ! command -v otelcol-google >/dev/null 2>&1; then
+  install -m 0755 -d /etc/apt/keyrings
+  curl -fsSL --retry 3 --connect-timeout 10 --max-time 60 https://packages.cloud.google.com/apt/doc/apt-key.gpg \
+    -o /etc/apt/keyrings/otelcol-google.asc || log "otelcol-google key download failed"
+  echo "deb [signed-by=/etc/apt/keyrings/otelcol-google.asc] https://us-apt.pkg.dev/projects/cloud-ops-agents-artifacts google-cloud-opentelemetry-collector-apt main" \
+    > /etc/apt/sources.list.d/otelcol-google.list
+  for _ in 1 2 3; do
+    apt-get -o DPkg::Lock::Timeout=600 -o Dir::Etc::sourcelist=sources.list.d/otelcol-google.list \
+      -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0 update -qq &&
+      DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 install -y -qq --no-install-recommends "otelcol-google=${otelcol_version}" && break
+    sleep 10
+  done
+fi
+if command -v otelcol-google >/dev/null 2>&1 &&
+  curl -sf --max-time 10 --retry 3 -H 'Metadata-Flavor: Google' "$MD/attributes/jobvm-otelcol-config" > /etc/otelcol-google/config.yaml.tmp; then
+  mv /etc/otelcol-google/config.yaml.tmp /etc/otelcol-google/config.yaml
+  systemctl restart otelcol-google || log "systemctl restart otelcol-google failed"
+  log "otelcol-google ${otelcol_version} started at $(cut -d' ' -f1 /proc/uptime)s"
+else
+  log "otelcol-google not ready; the gateway metrics stay on this VM"
+fi
+
+# Download gs://BUCKET/OBJECT with the token of the VM service account.
+gcs_get() {
+  local tok path obj
+  tok=$(curl -sf --max-time 10 --retry 3 -H 'Metadata-Flavor: Google' "$MD/service-accounts/default/token" |
+    python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])') || return 1
+  path=$${1#gs://}
+  obj=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$${path#*/}")
+  curl -sfL --retry 3 --connect-timeout 10 --max-time 300 -H "Authorization: Bearer $tok" -o "$2" \
+    "https://storage.googleapis.com/storage/v1/b/$${path%%/*}/o/$obj?alt=media"
+}
+EBPF=/usr/local/bin/jobvm-ebpf
+# A release controller copies the binary from the release into the bucket
+# after its start (bundle mirror). That copy can end after this VM starts,
+# so try for up to 30 minutes. This is the last step of the script.
+if [ ! -x "$EBPF" ]; then
+  got=0
+  for _ in $(seq 1 30); do
+    gcs_get "${ebpf_url}" "$EBPF.tmp" && { got=1; break; }
+    sleep 60
+  done
+  if [ "$got" = 1 ] &&
+    { [ -z "${ebpf_sha256}" ] || echo "${ebpf_sha256}  $EBPF.tmp" | sha256sum -c --quiet; }; then
+    chmod 755 "$EBPF.tmp" && mv "$EBPF.tmp" "$EBPF"
+  else
+    rm -f "$EBPF.tmp"
+    log "jobvm-ebpf download from ${ebpf_url} failed; no gateway metrics"
+  fi
+fi
+if [ -x "$EBPF" ]; then
+  cat > /etc/systemd/system/jobvm-gateway-ebpf.service <<'UNIT'
+[Unit]
+Description=JobVM gateway eBPF metrics (https://jobvm.dev/docs/ebpf, Gateways)
+After=network-online.target nftables.service otelcol-google.service
+Wants=network-online.target
+[Service]
+ExecStart=/usr/local/bin/jobvm-ebpf -mode=gateway ${ebpf_flags}
+Restart=always
+RestartSec=10
+Nice=10
+CPUQuota=25%
+MemoryMax=256M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+CapabilityBoundingSet=CAP_BPF CAP_PERFMON CAP_NET_ADMIN CAP_NET_RAW CAP_SYS_RESOURCE
+[Install]
+WantedBy=multi-user.target
+UNIT
+  systemctl daemon-reload
+  systemctl enable jobvm-gateway-ebpf.service >/dev/null 2>&1 || log "systemctl enable jobvm-gateway-ebpf failed"
+  systemctl restart jobvm-gateway-ebpf.service || log "systemctl restart jobvm-gateway-ebpf failed"
+  log "gateway eBPF metrics started at $(cut -d' ' -f1 /proc/uptime)s"
+fi
+%{ endif ~}

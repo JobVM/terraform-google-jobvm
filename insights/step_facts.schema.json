@@ -1,0 +1,372 @@
+[
+  {
+    "name": "day",
+    "type": "DATE",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "ended_at",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "job_id",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "repo",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "workflow",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "job_name",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "conclusion",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "head_sha",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "head_branch",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "machine_type",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "vcpus",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "spot",
+    "type": "BOOLEAN",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "step",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "step_index",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "exe",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "start_ms",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "wall_ms",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "cpu_ms",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "procs",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "exit_code",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "cpu_share",
+    "type": "FLOAT",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "samples",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "psi_cpu_some_p95",
+    "type": "FLOAT",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "psi_mem_some_p95",
+    "type": "FLOAT",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "psi_mem_full_p95",
+    "type": "FLOAT",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "psi_io_some_p95",
+    "type": "FLOAT",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "psi_io_full_p95",
+    "type": "FLOAT",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "stall_cpu_some_ms",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "stall_mem_full_ms",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "stall_io_full_ms",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "disk_await_p95_ms",
+    "type": "FLOAT",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "disk_util_p95_pct",
+    "type": "FLOAT",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "dns_lookups",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "dns_failures",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "dns_nxdomain",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "dns_timeouts",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "dns_p95_ms",
+    "type": "FLOAT",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "tcp_connections",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "tcp_failures",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "tcp_resets",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "tcp_retrans",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "tcp_segs",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "tcp_connect_p95_ms",
+    "type": "FLOAT",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "tx_bytes",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "rx_bytes",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "cpu_profile_ms",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "offcpu_ms",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "offcpu_waits_ms",
+    "type": "JSON",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "runq_p95_us",
+    "type": "FLOAT",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "steal_pct",
+    "type": "FLOAT",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "blk_p95_us",
+    "type": "FLOAT",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "blk_ops",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "rss_max_mb",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "docker_pulls",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "docker_pull_ms",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "docker_builds",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "buildkit_cached_steps",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "buildkit_steps",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "gpu_util_pct",
+    "type": "FLOAT",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "cg_peak_mb",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "cg_peak_src",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "cg_anon_mb",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "cg_file_mb",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "cg_oom_kills",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "cg_refault_pages",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "cg_cpu_ms",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "cg_read_bytes",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "cg_write_bytes",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "cg_stall_cpu_some_ms",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "cg_stall_mem_full_ms",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "cg_stall_io_full_ms",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "gh_step_number",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "gh_step_name",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "step_key",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  }
+]

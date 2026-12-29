@@ -1,0 +1,105 @@
+# otelcol-google on the JobVM egress proxy VMs. Terraform renders this file
+# (modules/egress-proxy/main.tf). Envoy sends OTLP to 127.0.0.1:4317:
+# metrics (Envoy stats), traces (sampled requests) and, when on, the access
+# log. Host metrics (CPU, memory, network) show the proxy load.
+# "gcp" sends to telemetry.googleapis.com with the proxy service account;
+# "otlp" sends with OTLP/HTTP to otlp_endpoint without credentials.
+%{ if needs_gcp ~}
+extensions:
+  google_client_auth: {}
+%{ endif ~}
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 127.0.0.1:4317
+%{ if telemetry != "off" ~}
+  host_metrics:
+    collection_interval: 60s
+    scrapers:
+      cpu:
+        metrics:
+          system.cpu.time: {enabled: false}
+          system.cpu.utilization: {enabled: true}
+      memory:
+        metrics:
+          system.memory.utilization: {enabled: true}
+      network:
+        include:
+          match_type: regexp
+          interfaces: ["^(ens|eth)[0-9a-z]+$"]
+%{ endif ~}
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 200
+    spike_limit_mib: 50
+  batch:
+    timeout: 10s
+  resource_detection:
+    detectors: [gcp]
+  resource/jobvm:
+    attributes:
+      - {key: gcp.project_id, value: "${project_id}", action: upsert}
+      - {key: service.namespace, value: jobvm, action: insert}
+      - {key: service.name, value: jobvm-egress-proxy, action: upsert}
+%{ if telemetry != "off" ~}
+  # One name in all backends: jobvm_proxy_*.
+  metrics_transform/host:
+    transforms:
+      - include: system.cpu.utilization
+        action: update
+        new_name: jobvm_proxy_cpu_utilization_ratio
+        operations:
+          - {action: aggregate_labels, label_set: [state], aggregation_type: mean}
+      - {include: system.memory.utilization, action: update, new_name: jobvm_proxy_memory_utilization_ratio}
+      - {include: system.memory.usage, action: update, new_name: jobvm_proxy_memory_usage_bytes}
+      - {include: system.network.io, action: update, new_name: jobvm_proxy_network_io_bytes_total}
+  filter/host:
+    error_mode: ignore
+    metrics:
+      metric:
+        - 'not IsMatch(name, "^jobvm_proxy_")'
+%{ endif ~}
+exporters:
+%{ if needs_gcp ~}
+  otlp_grpc/gcp:
+    endpoint: telemetry.googleapis.com:443
+    balancer_name: pick_first
+    auth:
+      authenticator: google_client_auth
+%{ endif ~}
+%{ if needs_otlp ~}
+  otlp_http/remote:
+    endpoint: ${otlp_endpoint}
+%{ endif ~}
+service:
+%{ if needs_gcp ~}
+  extensions: [google_client_auth]
+%{ endif ~}
+  telemetry:
+    logs:
+      level: warn
+    metrics:
+      level: none
+  pipelines:
+%{ if telemetry != "off" ~}
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resource_detection, resource/jobvm, batch]
+      exporters: [${telemetry == "gcp" ? "otlp_grpc/gcp" : "otlp_http/remote"}]
+    metrics/envoy:
+      receivers: [otlp]
+      processors: [memory_limiter, resource_detection, resource/jobvm, batch]
+      exporters: [${telemetry == "gcp" ? "otlp_grpc/gcp" : "otlp_http/remote"}]
+    metrics/host:
+      receivers: [host_metrics]
+      processors: [memory_limiter, resource_detection, resource/jobvm, metrics_transform/host, filter/host, batch]
+      exporters: [${telemetry == "gcp" ? "otlp_grpc/gcp" : "otlp_http/remote"}]
+%{ endif ~}
+%{ if access_log != "off" ~}
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, resource_detection, resource/jobvm, batch]
+      exporters: [${access_log == "cloud_logging" ? "otlp_grpc/gcp" : "otlp_http/remote"}]
+%{ endif ~}
