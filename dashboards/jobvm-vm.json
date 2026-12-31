@@ -1,0 +1,211 @@
+{
+  "displayName": "JobVM: per-VM resource use",
+  "labels": {
+    "jobvm": ""
+  },
+  "mosaicLayout": {
+    "columns": 48,
+    "tiles": [
+      {
+        "xPos": 0,
+        "yPos": 0,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "CPU busy by VM",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "1 - avg by (instance, vcs_owner_name, vcs_repository_name) (jobvm_vm_cpu_utilization_ratio{state=\"idle\"})",
+                  "unitOverride": "1"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.instance} ${metric.labels.vcs_owner_name}/${metric.labels.vcs_repository_name}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 0,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "CPU busy by machine type (mean of VMs)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "1 - avg by (machine_type) (jobvm_vm_cpu_utilization_ratio{state=\"idle\"})",
+                  "unitOverride": "1"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.machine_type}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 16,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Memory used by VM",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (instance, vcs_owner_name, vcs_repository_name) (jobvm_vm_memory_utilization_ratio{state=\"used\"})",
+                  "unitOverride": "1"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.instance} ${metric.labels.vcs_owner_name}/${metric.labels.vcs_repository_name}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 16,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Root disk used by VM",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "max by (instance) (jobvm_vm_filesystem_utilization_ratio{mountpoint=\"/\"})",
+                  "unitOverride": "1"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.instance}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 32,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Disk read and write by VM",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (instance, direction) (rate(jobvm_vm_disk_io_bytes_total[5m]))",
+                  "unitOverride": "By/s"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.instance} ${metric.labels.direction}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 32,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Network receive and transmit by VM",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (instance, direction) (rate(jobvm_vm_network_io_bytes_total[5m]))",
+                  "unitOverride": "By/s"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.instance} ${metric.labels.direction}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 48,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Load average (1 min) by VM",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "max by (instance) (jobvm_vm_load1)",
+                  "unitOverride": "1"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.instance}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 48,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "VM timeline by VM (last values)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "max by (instance, phase) (last_over_time(jobvm_vm_phase_seconds[1h]))",
+                  "unitOverride": "s"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.instance} ${metric.labels.phase}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

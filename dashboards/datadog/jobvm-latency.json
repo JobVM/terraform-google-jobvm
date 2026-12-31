@@ -1,0 +1,156 @@
+{
+  "title": "JobVM: job start latency",
+  "description": "JobVM. Metric catalog: https://jobvm.dev/docs/observability.",
+  "layout_type": "ordered",
+  "widgets": [
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Job queue time on GitHub (created to started)",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "p50:jobvm_job_queue_duration_seconds{$repo}",
+            "display_type": "line"
+          },
+          {
+            "q": "p90:jobvm_job_queue_duration_seconds{$repo}",
+            "display_type": "line"
+          },
+          {
+            "q": "p99:jobvm_job_queue_duration_seconds{$repo}",
+            "display_type": "line"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Job queue time p90 by machine type",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "p90:jobvm_job_queue_duration_seconds{$repo} by {machine_type}",
+            "display_type": "line"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Queue to VM insert done",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "p50:jobvm_launch_duration_seconds{$repo}",
+            "display_type": "line"
+          },
+          {
+            "q": "p95:jobvm_launch_duration_seconds{$repo}",
+            "display_type": "line"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "GCE insert call p95 by result",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "p95:jobvm_gce_insert_duration_seconds{$repo} by {result}",
+            "display_type": "line"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "VM timeline: mean seconds per phase",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "avg:jobvm_vm_phase_seconds{$repo,!phase:job,!phase:total} by {phase}",
+            "display_type": "area"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "VM timeline: max seconds per phase",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "max:jobvm_vm_phase_seconds{$repo,!phase:job,!phase:total} by {phase}",
+            "display_type": "line"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Launch fallbacks per hour",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_launch_fallbacks_total{$repo} by {step}.as_count()",
+            "display_type": "bars"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Task duration p95",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "p95:jobvm_task_duration_seconds{$repo} by {task}",
+            "display_type": "line"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Launches that waited at a concurrency cap, per hour",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_cap_waits_total{$repo} by {cap}.as_count()",
+            "display_type": "bars"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Launch options left out by a full quota, per hour",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_quota_skips_total{$repo} by {region,metric}.as_count()",
+            "display_type": "bars"
+          }
+        ]
+      }
+    }
+  ],
+  "template_variables": [
+    {
+      "name": "repo",
+      "prefix": "vcs.repository.name",
+      "default": "*"
+    }
+  ]
+}

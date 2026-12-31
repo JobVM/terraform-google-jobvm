@@ -1,0 +1,336 @@
+{
+  "displayName": "JobVM: cache effectiveness",
+  "labels": {
+    "jobvm": ""
+  },
+  "mosaicLayout": {
+    "columns": 48,
+    "tiles": [
+      {
+        "xPos": 0,
+        "yPos": 0,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Cache hit ratio by type",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (type) (rate(jobvm_cache_type_lookups_total{result=~\"hit|partial_hit\"}[5m])) / sum by (type) (rate(jobvm_cache_type_lookups_total{result=~\"hit|partial_hit|miss\"}[5m]))",
+                  "unitOverride": "1"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.type}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 0,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Cache hit ratio by repo and type, last 24 h",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sort(sum by (vcs_owner_name, vcs_repository_name, type) (increase(jobvm_cache_type_lookups_total{result=~\"hit|partial_hit\"}[24h])) / sum by (vcs_owner_name, vcs_repository_name, type) (increase(jobvm_cache_type_lookups_total{result=~\"hit|partial_hit|miss\"}[24h])))",
+                  "unitOverride": "1"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.vcs_owner_name}/${metric.labels.vcs_repository_name} ${metric.labels.type}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 16,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Cache lookups per minute by type and result",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (type, result) (rate(jobvm_cache_type_lookups_total[5m])) * 60",
+                  "unitOverride": "1/min"
+                },
+                "plotType": "STACKED_AREA",
+                "legendTemplate": "${metric.labels.type} ${metric.labels.result}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 16,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Bytes restored per second by type",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (type) (rate(jobvm_cache_bytes_total{direction=\"restored\"}[5m]))",
+                  "unitOverride": "By/s"
+                },
+                "plotType": "STACKED_AREA",
+                "legendTemplate": "${metric.labels.type}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 32,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Bytes saved per second by type",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (type) (rate(jobvm_cache_bytes_total{direction=\"saved\"}[5m]))",
+                  "unitOverride": "By/s"
+                },
+                "plotType": "STACKED_AREA",
+                "legendTemplate": "${metric.labels.type}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 32,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Bytes restored and saved in the last 24 h by repo",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sort_desc(sum by (vcs_owner_name, vcs_repository_name, direction) (increase(jobvm_cache_bytes_total[24h])))",
+                  "unitOverride": "By"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.vcs_owner_name}/${metric.labels.vcs_repository_name} ${metric.labels.direction}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 48,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Mean restore time by size bucket",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (size) (rate(jobvm_cache_restore_milliseconds_total[5m])) / sum by (size) (rate(jobvm_cache_restores_total[5m])) / 1000",
+                  "unitOverride": "s"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "${metric.labels.size}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 48,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Mean restore time by type and size bucket, last 24 h",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (type, size) (increase(jobvm_cache_restore_milliseconds_total[24h])) / sum by (type, size) (increase(jobvm_cache_restores_total[24h])) / 1000",
+                  "unitOverride": "s"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.type} ${metric.labels.size}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 64,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Restores per hour by type and size bucket",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (type, size) (rate(jobvm_cache_restores_total[5m])) * 3600",
+                  "unitOverride": "1/h"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.type} ${metric.labels.size}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 64,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Sticky disk restore hit ratio (image or snapshot / all restores)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum(rate(jobvm_sticky_disk_events_total{op=\"restore\", outcome=~\"image|snapshot\"}[5m])) / sum(rate(jobvm_sticky_disk_events_total{op=\"restore\"}[5m]))",
+                  "unitOverride": "1"
+                },
+                "plotType": "LINE",
+                "legendTemplate": "hit ratio",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 80,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Sticky disk restores and saves per hour",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (op, outcome) (rate(jobvm_sticky_disk_events_total[5m])) * 3600",
+                  "unitOverride": "1/h"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.op} ${metric.labels.outcome}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 80,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Cache download stall restarts per hour by read",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (read) (rate(jobvm_cache_download_stall_restarts_total[5m])) * 3600",
+                  "unitOverride": "1/h"
+                },
+                "plotType": "STACKED_BAR",
+                "legendTemplate": "${metric.labels.read}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 96,
+        "width": 24,
+        "height": 16,
+        "widget": {
+          "title": "Keyless cache requests per minute (controller)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum by (op, outcome) (rate(jobvm_cache_sign_requests_total[5m])) * 60",
+                  "unitOverride": "1/min"
+                },
+                "plotType": "STACKED_AREA",
+                "legendTemplate": "${metric.labels.op} ${metric.labels.outcome}",
+                "targetAxis": "Y1"
+              }
+            ],
+            "yAxis": {
+              "scale": "LINEAR"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

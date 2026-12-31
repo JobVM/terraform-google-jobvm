@@ -1,0 +1,187 @@
+{
+  "title": "JobVM: egress gateways (eBPF)",
+  "description": "JobVM. Metric catalog: https://jobvm.dev/docs/observability.",
+  "layout_type": "ordered",
+  "widgets": [
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Gateway traffic by destination (top 10)",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "top(sum:jobvm_gateway_destination_bytes_total{$repo} by {server.address,server.port}.as_rate(), 10, 'mean', 'desc')",
+            "display_type": "area"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Gateway traffic by runner VM (internal IP, top 10)",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "top(sum:jobvm_gateway_source_bytes_total{$repo} by {source.address}.as_rate(), 10, 'mean', 'desc')",
+            "display_type": "area"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Gateway traffic by gateway VM and direction",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_gateway_destination_bytes_total{$repo} by {host,network.io.direction}.as_rate()",
+            "display_type": "line"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "New TCP connections per minute by gateway VM",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_gateway_destination_connections_total{$repo} by {host,state}.as_rate()",
+            "display_type": "line"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Connections without a SYN-ACK per minute (attempted - established, top 10)",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_gateway_destination_connections_total{$repo,state:attempted} by {server.address}.as_rate() - sum:jobvm_gateway_destination_connections_total{$repo,state:established} by {server.address}.as_rate()",
+            "display_type": "line"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "SYN retransmits per minute by destination (lost replies, top 10)",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "top(sum:jobvm_gateway_destination_syn_retransmits_total{$repo} by {server.address}.as_rate(), 10, 'mean', 'desc')",
+            "display_type": "line"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "TCP data retransmits per minute by gateway VM and direction",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_gateway_destination_retransmits_total{$repo} by {host,network.io.direction}.as_rate()",
+            "display_type": "line"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Conntrack table fill by gateway VM",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "max:jobvm_gateway_conntrack_entries{$repo} by {host} / max:jobvm_gateway_conntrack_limit{$repo} by {host}",
+            "display_type": "line"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Conntrack and NAT failures per hour (insert_failed, drop, early_drop)",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_gateway_conntrack_events_total{event:insert_failed OR event:drop OR event:early_drop} by {host,event}.as_count()",
+            "display_type": "bars"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Dropped runner packets per minute by kernel reason",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_gateway_drops_total{$repo} by {host,reason}.as_rate()",
+            "display_type": "bars"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "nftables rule hits per minute (runner flow limit, dropped)",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_gateway_nft_packets_total{$repo} by {host,rule}.as_rate()",
+            "display_type": "bars"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Proxy requests denied per hour by destination (squid log, top 10)",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "top(sum:jobvm_gateway_proxy_denied_total{$repo} by {server.address}.as_count(), 10, 'sum', 'desc')",
+            "display_type": "bars"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Gateway plugin CPU (1 = one core) and lost data",
+        "show_legend": true,
+        "requests": [
+          {
+            "q": "sum:jobvm_gateway_ebpf_cpu_ms_total{$repo} by {host}.as_rate() / 1000",
+            "display_type": "line"
+          },
+          {
+            "q": "sum:jobvm_gateway_ebpf_lost_total{$repo} by {host,kind}.as_rate()",
+            "display_type": "line"
+          }
+        ]
+      }
+    }
+  ],
+  "template_variables": [
+    {
+      "name": "repo",
+      "prefix": "vcs.repository.name",
+      "default": "*"
+    }
+  ]
+}
